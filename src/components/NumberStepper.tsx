@@ -1,5 +1,5 @@
 import { Box, Button, TextField, Typography } from '@mui/material'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 type NumberStepperProps = {
   label: string
@@ -26,19 +26,17 @@ export function NumberStepper({
   hideIncrement = false,
   hideDecrement = false,
 }: NumberStepperProps) {
-  const [displayValue, setDisplayValue] = useState(String(value))
-
-  useEffect(() => {
-    setDisplayValue(String(value))
-  }, [value])
+  const [isEmptyDraft, setIsEmptyDraft] = useState(false)
+  const displayValue = isEmptyDraft ? '' : String(value)
 
   const updateValue = (nextValue: number) => {
+    setIsEmptyDraft(false)
     onChange(clamp(nextValue, min, max))
   }
 
   const handleTextChange = (nextValue: string) => {
     if (nextValue === '') {
-      setDisplayValue('')
+      setIsEmptyDraft(true)
       return
     }
 
@@ -46,14 +44,11 @@ export function NumberStepper({
       return
     }
 
-    setDisplayValue(nextValue)
     updateValue(Number(nextValue))
   }
 
   const handleBlur = () => {
-    if (displayValue === '') {
-      setDisplayValue(String(value))
-    }
+    setIsEmptyDraft(false)
   }
 
   return (
@@ -64,14 +59,14 @@ export function NumberStepper({
 
       <Box className="number-stepper">
         {!hideDecrement && (
-        <Button
-          className="stepper-button"
-          variant="outlined"
-          onClick={() => updateValue(value - 1)}
-          disabled={disabled || value <= min}
-        >
-          -
-        </Button>
+          <Button
+            className="stepper-button"
+            variant="outlined"
+            onClick={() => updateValue(value - 1)}
+            disabled={disabled || value <= min}
+          >
+            -
+          </Button>
         )}
         <TextField
           className="stepper-input"
@@ -84,14 +79,14 @@ export function NumberStepper({
           fullWidth
         />
         {!hideIncrement && (
-        <Button
-          className="stepper-button"
-          variant="outlined"
-          onClick={() => updateValue(value + 1)}
-          disabled={disabled || value >= max}
-        >
-          +
-        </Button>
+          <Button
+            className="stepper-button"
+            variant="outlined"
+            onClick={() => updateValue(value + 1)}
+            disabled={disabled || value >= max}
+          >
+            +
+          </Button>
         )}
       </Box>
 

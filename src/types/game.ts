@@ -19,10 +19,12 @@ export type RoundRecord = {
   scores: number[]
 }
 
+export type RoundDraftValue = number | null
+
 export type RoundDraft = {
   trump: TrumpSuit
-  bids: number[]
-  tricks: number[]
+  bids: RoundDraftValue[]
+  tricks: RoundDraftValue[]
 }
 
 export type GameState = {

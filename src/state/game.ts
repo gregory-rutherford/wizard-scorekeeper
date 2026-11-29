@@ -1,5 +1,5 @@
 import { atomWithStorage } from 'jotai/utils'
-import type { GameState, PlayerScore, RoundDraft, RoundRecord, TrumpSuit } from '../types/game'
+import type { GameState, PlayerScore, RoundDraft, RoundDraftValue, RoundRecord, TrumpSuit } from '../types/game.ts'
 
 export const MIN_PLAYERS = 2
 export const MAX_PLAYERS = 8
@@ -14,6 +14,20 @@ export const STANDARD_ROUND_COUNTS: Record<number, number> = {
 }
 
 export const TRUMP_OPTIONS: TrumpSuit[] = ['Spades', 'Hearts', 'Diamonds', 'Clubs', 'No Trump']
+
+export const TRUMP_SYMBOLS: Record<TrumpSuit, string> = {
+  Spades: '♠',
+  Hearts: '♥',
+  Diamonds: '♦',
+  Clubs: '♣',
+  'No Trump': 'NT',
+}
+
+export const isTrumpSuit = (value: unknown): value is TrumpSuit =>
+  typeof value === 'string' && TRUMP_OPTIONS.includes(value as TrumpSuit)
+
+export const formatTrumpSuit = (trump: TrumpSuit): string =>
+  trump === 'No Trump' ? 'No Trump' : `${TRUMP_SYMBOLS[trump]} ${trump}`
 
 const storageKey = 'wizard-scorekeeper.game-state'
 
@@ -54,10 +68,29 @@ export const createPlayersFromNames = (playerNames: string[]): PlayerScore[] =>
     lastScore: 0,
   }))
 
+const normalizeDraftValues = (
+  values: unknown,
+  playerCount: number,
+  maxValue: number,
+): RoundDraftValue[] =>
+  Array.from({ length: playerCount }, (_, index) => {
+    if (!Array.isArray(values)) {
+      return null
+    }
+
+    const entry = values[index]
+
+    if (typeof entry === 'number' && Number.isInteger(entry) && entry >= 0) {
+      return clamp(entry, 0, maxValue)
+    }
+
+    return null
+  })
+
 export const createEmptyRoundDraft = (playerCount: number): RoundDraft => ({
   trump: 'Spades',
-  bids: Array.from({ length: playerCount }, () => 0),
-  tricks: Array.from({ length: playerCount }, () => 0),
+  bids: Array.from({ length: playerCount }, () => null),
+  tricks: Array.from({ length: playerCount }, () => null),
 })
 
 export const createInitialGameState = (): GameState => ({
@@ -88,6 +121,19 @@ export const normalizeGameState = (state: Partial<GameState> | undefined): GameS
   )
   const currentRound = clamp(state.currentRound ?? fallback.currentRound, 1, roundCount)
 
+  const normalizedRounds: RoundRecord[] = Array.isArray(state.rounds)
+    ? state.rounds.map((round, index) => ({
+        roundNumber:
+          typeof round?.roundNumber === 'number' && Number.isInteger(round.roundNumber)
+            ? round.roundNumber
+            : index + 1,
+        trump: isTrumpSuit(round?.trump) ? round.trump : fallback.draft.trump,
+        bids: Array.isArray(round?.bids) ? round.bids.slice(0, playerCount) : [],
+        tricks: Array.isArray(round?.tricks) ? round.tricks.slice(0, playerCount) : [],
+        scores: Array.isArray(round?.scores) ? round.scores.slice(0, playerCount) : [],
+      }))
+    : []
+
   return {
     status: state.status ?? fallback.status,
     playerCount,
@@ -95,13 +141,11 @@ export const normalizeGameState = (state: Partial<GameState> | undefined): GameS
     currentRound,
     playerNames,
     players: Array.isArray(state.players) ? state.players : [],
-    rounds: Array.isArray(state.rounds) ? state.rounds : [],
+    rounds: normalizedRounds,
     draft: {
-      trump: state.draft?.trump ?? fallback.draft.trump,
-      bids: Array.isArray(state.draft?.bids) ? state.draft!.bids.slice(0, playerCount) : createEmptyRoundDraft(playerCount).bids,
-      tricks: Array.isArray(state.draft?.tricks)
-        ? state.draft!.tricks.slice(0, playerCount)
-        : createEmptyRoundDraft(playerCount).tricks,
+      trump: isTrumpSuit(state.draft?.trump) ? state.draft.trump : fallback.draft.trump,
+      bids: normalizeDraftValues(state.draft?.bids, playerCount, currentRound),
+      tricks: normalizeDraftValues(state.draft?.tricks, playerCount, currentRound),
     },
   }
 }
@@ -202,11 +246,84 @@ export const setDraftTrump = (state: GameState, trump: TrumpSuit): GameState => 
   }
 }
 
+export const shouldAutoAdvanceRoundInput = (parsedValue: number, maxValue: number): boolean => {
+  if (!Number.isInteger(parsedValue) || parsedValue < 0 || parsedValue > maxValue) {
+    return false
+  }
+
+  return parsedValue === 0 || parsedValue * 10 > maxValue
+}
+
+export type RoundDraftSummary = {
+  expectedTricks: number
+  totalBids: number
+  totalTricks: number
+  missingBidIndices: number[]
+  missingTrickIndices: number[]
+  missingBidNames: string[]
+  missingTrickNames: string[]
+  hasMissingEntries: boolean
+  tricksDelta: number
+  isTricksTotalValid: boolean
+  canSubmitRound: boolean
+}
+
+export const getRoundDraftSummary = (state: GameState): RoundDraftSummary => {
+  const normalizedState = normalizeGameState(state)
+  const expectedTricks = normalizedState.currentRound
+  const missingBidIndices: number[] = []
+  const missingTrickIndices: number[] = []
+  const missingBidNames: string[] = []
+  const missingTrickNames: string[] = []
+
+  let totalBids = 0
+  let totalTricks = 0
+
+  for (let index = 0; index < normalizedState.playerCount; index += 1) {
+    const playerName = normalizedState.players[index]?.name ?? normalizedState.playerNames[index] ?? `Player ${index + 1}`
+    const bid = normalizedState.draft.bids[index] ?? null
+    const tricks = normalizedState.draft.tricks[index] ?? null
+
+    if (bid === null) {
+      missingBidIndices.push(index)
+      missingBidNames.push(playerName)
+    } else {
+      totalBids += bid
+    }
+
+    if (tricks === null) {
+      missingTrickIndices.push(index)
+      missingTrickNames.push(playerName)
+    } else {
+      totalTricks += tricks
+    }
+  }
+
+  const hasMissingEntries = missingBidIndices.length > 0 || missingTrickIndices.length > 0
+  const tricksDelta = totalTricks - expectedTricks
+  const isTricksTotalValid = missingTrickIndices.length === 0 && totalTricks === expectedTricks
+  const canSubmitRound = normalizedState.status === 'active' && !hasMissingEntries && isTricksTotalValid
+
+  return {
+    expectedTricks,
+    totalBids,
+    totalTricks,
+    missingBidIndices,
+    missingTrickIndices,
+    missingBidNames,
+    missingTrickNames,
+    hasMissingEntries,
+    tricksDelta,
+    isTricksTotalValid,
+    canSubmitRound,
+  }
+}
+
 export const setDraftValue = (
   state: GameState,
   field: 'bids' | 'tricks',
   playerIndex: number,
-  nextValue: number,
+  nextValue: RoundDraftValue,
 ): GameState => {
   const normalizedState = normalizeGameState(state)
 
@@ -214,9 +331,18 @@ export const setDraftValue = (
     return normalizedState
   }
 
+  if (playerIndex < 0 || playerIndex >= normalizedState.playerCount) {
+    return normalizedState
+  }
+
   const maxValue = normalizedState.currentRound
+
+  if (nextValue !== null && (!Number.isInteger(nextValue) || nextValue < 0 || nextValue > maxValue)) {
+    return normalizedState
+  }
+
   const values = [...normalizedState.draft[field]]
-  values[playerIndex] = clamp(nextValue, 0, maxValue)
+  values[playerIndex] = nextValue
 
   return {
     ...normalizedState,
@@ -236,13 +362,14 @@ export const calculateRoundScore = (bid: number, tricks: number): number => {
 
 export const submitRound = (state: GameState): GameState => {
   const normalizedState = normalizeGameState(state)
+  const summary = getRoundDraftSummary(normalizedState)
 
-  if (normalizedState.status !== 'active') {
+  if (!summary.canSubmitRound) {
     return normalizedState
   }
 
-  const bids = normalizedState.draft.bids.slice(0, normalizedState.playerCount)
-  const tricks = normalizedState.draft.tricks.slice(0, normalizedState.playerCount)
+  const bids = normalizedState.draft.bids.slice(0, normalizedState.playerCount).map((value) => value ?? 0)
+  const tricks = normalizedState.draft.tricks.slice(0, normalizedState.playerCount).map((value) => value ?? 0)
   const scores = bids.map((bid, index) => calculateRoundScore(bid, tricks[index] ?? 0))
 
   const updatedPlayers = normalizedState.players.map((player, index) => ({
