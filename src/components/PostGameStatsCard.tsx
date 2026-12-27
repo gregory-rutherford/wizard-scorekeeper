@@ -63,67 +63,69 @@ export function PostGameStatsCard({
           Final podium and table awards across all {totalRoundsPlayed} rounds. Need to fix a typo? You can still edit any round in Round History or undo the final round.
         </Typography>
 
-        <Box className="podium-section">
-          <Typography className="history-heading" component="h3">
-            Final podium
-          </Typography>
-          <div className="podium-grid" aria-label="Final podium">
-            {podiumEntries.map((entry) => (
-              <Box
-                key={entry.id}
-                className={`podium-card ${getPodiumTierClass(entry.rank)}`}
-              >
-                <span className="podium-rank">{entry.rankLabel}</span>
-                <Typography className="podium-name" component="p">
-                  {entry.name}
-                </Typography>
-                <Typography className="podium-score" component="p">
-                  {entry.totalScore} pts
-                </Typography>
-              </Box>
-            ))}
-          </div>
-
-          {remainingEntries.length > 0 ? (
-            <ol className="standings-list post-game-rest-list" aria-label="Additional placements">
-              {remainingEntries.map((entry) => (
-                <li key={entry.id} className="standings-item">
-                  <span className="standings-rank">{entry.rankLabel}</span>
-                  <span className="standings-name">{entry.name}</span>
-                  <span className="standings-score-group">
-                    <span className="standings-score">{entry.totalScore} pts</span>
-                    {entry.pointsBehindLeader > 0 ? (
-                      <span className="standings-gap">-{entry.pointsBehindLeader}</span>
-                    ) : null}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          ) : null}
-        </Box>
-
-        {awards.length > 0 ? (
-          <Box className="awards-section">
+        <Box className="post-game-body-grid">
+          <Box className="podium-section">
             <Typography className="history-heading" component="h3">
-              Table awards
+              Final podium
             </Typography>
-            <div className="awards-grid" aria-label="Post-game awards">
-              {awards.map((award) => (
-                <Box key={award.id} className="award-card">
-                  <Typography className="award-title" component="p">
-                    {award.title}
+            <div className="podium-grid" aria-label="Final podium">
+              {podiumEntries.map((entry) => (
+                <Box
+                  key={entry.id}
+                  className={`podium-card ${getPodiumTierClass(entry.rank)}`}
+                >
+                  <span className="podium-rank">{entry.rankLabel}</span>
+                  <Typography className="podium-name" component="p">
+                    {entry.name}
                   </Typography>
-                  <Typography className="award-winner" component="p">
-                    {award.winnerText}
-                  </Typography>
-                  <Typography className="award-detail" component="p">
-                    {award.detail}
+                  <Typography className="podium-score" component="p">
+                    {entry.totalScore} pts
                   </Typography>
                 </Box>
               ))}
             </div>
+
+            {remainingEntries.length > 0 ? (
+              <ol className="standings-list post-game-rest-list" aria-label="Additional placements">
+                {remainingEntries.map((entry) => (
+                  <li key={entry.id} className="standings-item">
+                    <span className="standings-rank">{entry.rankLabel}</span>
+                    <span className="standings-name">{entry.name}</span>
+                    <span className="standings-score-group">
+                      <span className="standings-score">{entry.totalScore} pts</span>
+                      {entry.pointsBehindLeader > 0 ? (
+                        <span className="standings-gap">-{entry.pointsBehindLeader}</span>
+                      ) : null}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            ) : null}
           </Box>
-        ) : null}
+
+          {awards.length > 0 ? (
+            <Box className="awards-section">
+              <Typography className="history-heading" component="h3">
+                Table awards
+              </Typography>
+              <div className="awards-grid" aria-label="Post-game awards">
+                {awards.map((award) => (
+                  <Box key={award.id} className="award-card">
+                    <Typography className="award-title" component="p">
+                      {award.title}
+                    </Typography>
+                    <Typography className="award-winner" component="p">
+                      {award.winnerText}
+                    </Typography>
+                    <Typography className="award-detail" component="p">
+                      {award.detail}
+                    </Typography>
+                  </Box>
+                ))}
+              </div>
+            </Box>
+          ) : null}
+        </Box>
 
         <Stack spacing={1.25} className="action-stack">
           <Stack direction="row" spacing={1.5} className="action-row">

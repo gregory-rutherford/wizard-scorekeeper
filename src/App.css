@@ -13,7 +13,7 @@
   border: 3px solid var(--border-strong);
   border-radius: 0;
   background: var(--surface-main);
-  box-shadow: 6px 6px 0 var(--border-strong);
+  box-shadow: none;
 }
 
 .hero-panel {
@@ -65,38 +65,45 @@
   padding-bottom: 4px;
 }
 
-/* Pixel font reserved for titles and section headers */
+/* Display font reserved for titles and section headers */
 .eyebrow,
 .section-label {
   margin: 0 !important;
   font-family: var(--font-pixel) !important;
-  font-size: clamp(0.98rem, 2.2vw, 0.88rem) !important;
-  line-height: 1.45 !important;
-  letter-spacing: 0.08em !important;
+  font-size: clamp(0.84rem, 2vw, 0.96rem) !important;
+  font-weight: 700 !important;
+  line-height: 1.3 !important;
+  letter-spacing: 0.1em !important;
+  text-transform: uppercase;
   color: var(--accent) !important;
 }
 
 .title {
   margin: 0 !important;
   font-family: var(--font-pixel) !important;
-  font-size: clamp(0.86rem, 2.2vw, 1.2rem) !important;
-  line-height: 1.55 !important;
+  font-size: clamp(1.25rem, 2.8vw, 1.7rem) !important;
+  font-weight: 700 !important;
+  line-height: 1.25 !important;
   color: var(--ink) !important;
 }
 
 .card-title {
   margin: 0 !important;
   font-family: var(--font-pixel) !important;
-  font-size: clamp(0.76rem, 1.9vw, 0.94rem) !important;
-  line-height: 1.55 !important;
+  font-size: clamp(1.06rem, 2.2vw, 1.28rem) !important;
+  font-weight: 700 !important;
+  line-height: 1.25 !important;
   color: var(--ink) !important;
 }
 
 .history-heading {
   margin: 0 !important;
   font-family: var(--font-pixel) !important;
-  font-size: 0.72rem !important;
-  line-height: 1.5 !important;
+  font-size: 0.94rem !important;
+  font-weight: 700 !important;
+  line-height: 1.3 !important;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
   color: var(--ink) !important;
 }
 
@@ -148,7 +155,8 @@
   margin: 0 !important;
   color: var(--ink-muted) !important;
   font-family: var(--font-body) !important;
-  font-size: 0.9rem !important;
+  font-size: 0.95rem !important;
+  font-weight: 500 !important;
   line-height: 1.5 !important;
 }
 
@@ -325,14 +333,15 @@
 .scoreboard-table .MuiTableCell-root {
   border-bottom: 1px solid var(--border-soft) !important;
   color: var(--ink) !important;
-  font-size: 0.88rem !important;
+  font-size: 0.92rem !important;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   padding: 8px 10px !important;
 }
 
 .scoreboard-table .MuiTableCell-head {
   font-family: var(--font-body) !important;
-  font-size: 0.74rem !important;
+  font-size: 0.78rem !important;
   font-weight: 700 !important;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -371,7 +380,7 @@
   text-transform: uppercase !important;
   background: var(--button-bg) !important;
   color: var(--button-text) !important;
-  box-shadow: 4px 4px 0 var(--button-shadow) !important;
+  box-shadow: none !important;
 }
 
 .primary-button:hover {
@@ -393,15 +402,16 @@
 .retro-dialog-paper {
   border: 3px solid var(--border-strong) !important;
   border-radius: 0 !important;
-  box-shadow: 8px 8px 0 var(--border-strong) !important;
+  box-shadow: none !important;
   margin: 16px !important;
   width: calc(100% - 32px) !important;
 }
 
 .retro-dialog-paper .MuiDialogTitle-root {
   font-family: var(--font-pixel) !important;
-  font-size: clamp(0.8rem, 2.4vw, 0.96rem) !important;
-  line-height: 1.5 !important;
+  font-size: clamp(1.1rem, 2.5vw, 1.32rem) !important;
+  font-weight: 700 !important;
+  line-height: 1.3 !important;
   color: var(--ink) !important;
   padding: 22px 24px 12px !important;
 }
@@ -587,21 +597,39 @@
 }
 
 .round-history-table-wrap {
-  max-height: 360px;
-  overflow: auto;
+  overflow-x: auto;
+  overflow-y: visible;
   border: 2px solid var(--border-strong);
 }
 
 .history-trump-pill {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 2px 7px;
+  justify-content: center;
+  min-width: 28px;
+  padding: 2px 6px;
   border: 1.5px solid var(--border-strong);
   white-space: nowrap;
-  font-size: 0.82rem;
-  font-weight: 600;
+  font-size: 0.84rem;
+  font-weight: 700;
   line-height: 1.25;
+}
+
+.round-history-table .MuiTableCell-root {
+  padding: 6px 8px !important;
+  white-space: nowrap;
+}
+
+.round-history-table .history-sticky-col {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface-main);
+  border-right: 1px solid var(--border-soft);
+}
+
+.round-history-table .MuiTableCell-head.history-sticky-col {
+  z-index: 2;
 }
 
 .trump-symbol {
@@ -818,10 +846,16 @@
 }
 
 /* Post-game podium & awards */
+.post-game-body-grid {
+  display: grid;
+  gap: 18px;
+}
+
 .podium-section,
 .awards-section {
   display: grid;
   gap: 10px;
+  align-content: start;
 }
 
 .podium-grid {
@@ -842,7 +876,6 @@
 .podium-tier-gold {
   background: #fff8dc;
   border-color: #9a6700;
-  box-shadow: 4px 4px 0 #9a6700;
 }
 
 .podium-tier-silver {
@@ -920,6 +953,540 @@
   color: var(--ink-muted) !important;
 }
 
+/* =========================================================
+   Unified Scorepad + Responsive Breakpoints (Phone / iPad / Desktop)
+   ========================================================= */
+
+.app-shell-compact {
+  padding: 10px;
+}
+
+.app-frame-compact {
+  min-height: calc(100svh - 20px);
+  padding: 12px;
+  gap: 12px;
+}
+
+/* Slim single-row top bar during active/complete games */
+.compact-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding-bottom: 10px;
+  border-bottom: 2px solid var(--border-soft);
+}
+
+.compact-brand-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.compact-brand {
+  margin: 0 !important;
+  font-family: var(--font-pixel) !important;
+  font-size: 1.1rem !important;
+  font-weight: 700 !important;
+  line-height: 1.2 !important;
+  color: var(--accent) !important;
+  letter-spacing: 0.08em;
+}
+
+.compact-round-pill,
+.compact-leader-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border: 2px solid var(--border-strong);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  background: var(--surface-soft);
+  color: var(--ink);
+}
+
+.compact-leader-pill {
+  background: #fff8dc;
+  border-color: #9a6700;
+}
+
+.compact-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.compact-bar-button {
+  min-height: 34px !important;
+  padding: 4px 12px !important;
+  font-size: 0.76rem !important;
+  border-width: 2px !important;
+}
+
+.dev-action-button {
+  border-style: dashed !important;
+  border-color: #9a6700 !important;
+  background: #fff8dc !important;
+  color: #6b4500 !important;
+}
+
+.dev-action-button:hover {
+  background: #ffefc2 !important;
+}
+
+/* Workspace: 1 pane + toggle below 960px, 2 columns on iPad Landscape & Desktop */
+.scorepad-workspace {
+  display: grid;
+  gap: 16px;
+}
+
+.workspace-history {
+  display: none;
+}
+
+.scorepad-workspace.show-mobile-history .workspace-primary {
+  display: none;
+}
+
+.scorepad-workspace.show-mobile-history .workspace-history {
+  display: block;
+}
+
+.history-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Unified Scorepad Card */
+.unified-scorepad-card .MuiCardContent-root {
+  gap: 12px;
+  padding: 14px !important;
+}
+
+.scorepad-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.scorepad-title-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+
+.scorepad-round-title {
+  font-size: clamp(1.05rem, 2.4vw, 1.24rem) !important;
+}
+
+.sort-toggle-button {
+  padding: 4px 8px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface-soft);
+  color: var(--ink);
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.sort-toggle-button:hover {
+  background: var(--accent-soft);
+}
+
+/* One-tap Trump Suit Segmented Pills */
+.trump-segmented {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.trump-seg-btn {
+  min-width: 38px;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 2px solid var(--border-strong);
+  background: var(--surface-main);
+  color: var(--ink);
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1;
+  transition: background-color 0.1s ease, color 0.1s ease;
+}
+
+.trump-seg-btn:hover:not(:disabled):not(.trump-seg-btn-active) {
+  background: var(--surface-soft);
+}
+
+.trump-seg-btn-red {
+  color: #b42318;
+}
+
+.trump-seg-btn-active {
+  background: var(--button-bg);
+  color: var(--button-text);
+  border-color: var(--border-strong);
+}
+
+.trump-seg-btn-active:hover:not(:disabled) {
+  background: var(--button-bg-hover);
+  color: var(--button-text);
+}
+
+/* 2-Pill Live Status Strip */
+.scorepad-status-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.status-pill {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 2px solid var(--border-strong);
+  background: var(--surface-soft);
+}
+
+.status-pill-tricks-valid {
+  background: #e6f7ec;
+  border-color: #1b6b3a;
+}
+
+.status-pill-tricks-warning {
+  background: #fff7e0;
+  border-color: #9a6700;
+}
+
+.status-pill-tricks-error {
+  background: #fdecea;
+  border-color: #b42318;
+}
+
+.status-pill-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.status-pill-label {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.status-pill-badge {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.status-pill-sub {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Unified Scorepad Table Grid (iPad Portrait & Desktop: 5 columns) */
+.scorepad-table {
+  border: 2px solid var(--border-strong);
+  background: var(--surface-main);
+}
+
+.scorepad-grid-head {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr) 64px 72px 72px;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-bottom: 2px solid var(--border-strong);
+  background: var(--surface-soft);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--accent);
+}
+
+.scorepad-grid-head .col-score {
+  text-align: right;
+}
+
+.scorepad-grid-head .col-input {
+  text-align: center;
+}
+
+.scorepad-rows {
+  display: grid;
+}
+
+.scorepad-row {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr) 64px 72px 72px;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border-soft);
+  background: var(--surface-main);
+}
+
+.scorepad-row:last-child {
+  border-bottom: none;
+}
+
+.scorepad-row-leader {
+  background: #fffbeb;
+}
+
+.scorepad-player-cell {
+  min-width: 0;
+}
+
+.scorepad-player-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.scorepad-player-name {
+  margin: 0 !important;
+  font-size: 0.98rem !important;
+  font-weight: 700 !important;
+  line-height: 1.25 !important;
+  color: var(--ink) !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scorepad-player-meta {
+  margin: 2px 0 0 !important;
+  font-size: 0.8rem !important;
+  font-weight: 500 !important;
+  line-height: 1.25 !important;
+  color: var(--ink-muted) !important;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mobile-inline-rank,
+.mobile-inline-score,
+.mobile-inline-sep {
+  display: none;
+}
+
+.scorepad-score-cell {
+  text-align: right;
+}
+
+.scorepad-total-value {
+  font-size: 1.05rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+/* Compact inline inputs inside the scorepad */
+.round-field-compact .MuiInputBase-root {
+  font-size: 1rem !important;
+}
+
+.round-field-compact input {
+  padding: 8px 4px !important;
+  font-size: 1.02rem !important;
+  font-weight: 700 !important;
+}
+
+.round-field-compact .MuiFormHelperText-root {
+  margin: 2px 0 0 !important;
+  text-align: center;
+  font-size: 0.68rem !important;
+  line-height: 1.1 !important;
+}
+
+/* Bottom Save / Undo Action Row */
+.scorepad-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+
+.scorepad-undo-btn {
+  flex: 0 0 auto;
+  min-height: 44px !important;
+  padding: 8px 14px !important;
+  font-size: 0.8rem !important;
+}
+
+.scorepad-save-btn {
+  flex: 1 1 auto;
+}
+
+/* Phone Breakpoint (< 560px) */
+@media (max-width: 559px) {
+  .app-shell-compact {
+    padding: 8px;
+  }
+
+  .app-frame-compact {
+    min-height: calc(100svh - 16px);
+    padding: 10px;
+    gap: 10px;
+  }
+
+  .compact-leader-pill {
+    display: none;
+  }
+
+  .unified-scorepad-card .MuiCardContent-root {
+    padding: 12px !important;
+    gap: 10px;
+  }
+
+  .trump-segmented {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .trump-seg-btn {
+    min-width: 0;
+  }
+
+  .scorepad-grid-head {
+    grid-template-columns: minmax(0, 1fr) 56px 56px;
+    gap: 6px;
+    padding: 6px 8px;
+  }
+
+  .scorepad-row {
+    grid-template-columns: minmax(0, 1fr) 56px 56px;
+    gap: 6px;
+    padding: 7px 8px;
+  }
+
+  .col-rank,
+  .col-score {
+    display: none;
+  }
+
+  .mobile-inline-rank {
+    display: inline-flex;
+    min-width: 34px;
+    padding: 1px 5px;
+    font-size: 0.68rem;
+  }
+
+  .mobile-inline-score {
+    display: inline;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .mobile-inline-sep {
+    display: inline;
+  }
+
+  .scorepad-status-strip {
+    gap: 6px;
+  }
+
+  .status-pill {
+    padding: 7px 8px;
+  }
+
+  .scorepad-undo-btn {
+    padding: 8px 10px !important;
+    font-size: 0.76rem !important;
+  }
+}
+
+/* Very narrow phones (< 380px): stack status pills cleanly */
+@media (max-width: 379px) {
+  .scorepad-status-strip {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* iPad Portrait (560px - 959px): spacious single-screen scorepad */
+@media (min-width: 560px) and (max-width: 959px) {
+  .app-shell-compact {
+    padding: 14px;
+  }
+
+  .app-frame-compact {
+    min-height: calc(100svh - 28px);
+    padding: 16px;
+    gap: 14px;
+  }
+
+  .unified-scorepad-card .MuiCardContent-root {
+    padding: 16px !important;
+    gap: 14px;
+  }
+}
+
+/* Wide tablets & Desktop (>= 820px): 2-column Post-Game Podium + Awards */
+@media (min-width: 820px) {
+  .post-game-body-grid {
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+    align-items: start;
+    gap: 20px;
+  }
+}
+
+/* iPad Landscape & Desktop (>= 960px): Full-width Scorepad/Summary on top + Full-width History below */
+@media (min-width: 960px) {
+  .app-shell-compact {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 24px;
+  }
+
+  .app-frame-compact {
+    width: min(1240px, 100%);
+    min-height: calc(100svh - 48px);
+    padding: 22px 24px;
+    gap: 16px;
+  }
+
+  .history-toggle-btn {
+    display: none !important;
+  }
+
+  .scorepad-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 18px;
+  }
+
+  .workspace-history,
+  .scorepad-workspace.show-mobile-history .workspace-primary,
+  .scorepad-workspace.show-mobile-history .workspace-history {
+    display: block;
+  }
+}
+
+
 @media (max-width: 600px) {
   .retro-dialog-paper .MuiDialogTitle-root {
     padding: 18px 18px 10px !important;
@@ -964,24 +1531,23 @@
 }
 
 @media (min-width: 900px) {
-  .app-shell {
+  .app-shell:not(.app-shell-compact) {
     display: flex;
     align-items: center;
     justify-content: center;
     padding: 40px;
   }
 
-  .app-frame {
+  .app-frame:not(.app-frame-compact) {
     width: min(1240px, 100%);
     min-height: calc(100vh - 80px);
     padding: 32px;
     gap: 24px;
-    box-shadow: 12px 12px 0 var(--border-strong);
   }
 
-  .retro-card .MuiCardContent-root {
-    gap: 20px;
-    padding: 24px !important;
+  .retro-card:not(.unified-scorepad-card) .MuiCardContent-root {
+    gap: 18px;
+    padding: 20px !important;
   }
 
   .hero-setup-row {

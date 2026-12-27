@@ -4,13 +4,14 @@ import { useAtom } from 'jotai'
 import { EditRoundDialog } from './components/EditRoundDialog'
 import { GameSetupCard } from './components/GameSetupCard'
 import { PostGameStatsCard } from './components/PostGameStatsCard'
-import { RoundEntryCard } from './components/RoundEntryCard'
-import { ScoreboardCard } from './components/ScoreboardCard'
-import { StandingsCard } from './components/StandingsCard'
+import { RoundHistoryCard } from './components/RoundHistoryCard'
+import { UnifiedScorepadCard } from './components/UnifiedScorepadCard'
 import {
+  autoPlayRound,
   calculateRoundScore,
   formatTrumpSuit,
   gameStateAtom,
+  getPlayerStandings,
   getRoundDraftSummary,
   normalizeGameState,
   rematchGame,
@@ -35,10 +36,26 @@ function App() {
   const gameState = normalizeGameState(storedGameState)
   const [isResetDialogOpen, setIsResetDialogOpen] = useState(false)
   const [isSaveDialogOpen, setIsSaveDialogOpen] = useState(false)
+  const [isUndoDialogOpen, setIsUndoDialogOpen] = useState(false)
   const [showRoundValidation, setShowRoundValidation] = useState(false)
   const [editingRoundNumber, setEditingRoundNumber] = useState<number | null>(null)
+  const [isMobileHistoryOpen, setIsMobileHistoryOpen] = useState(false)
 
   const roundDraftSummary = getRoundDraftSummary(gameState)
+  const standings = getPlayerStandings(gameState.players)
+  const leaders = standings.filter((entry) => entry.rank === 1)
+  const hasRounds = gameState.rounds.length > 0
+  const lastSavedRound = hasRounds ? gameState.rounds[gameState.rounds.length - 1] : null
+  const hasUnsavedDraftEntries =
+    gameState.status === 'active'
+    && (gameState.draft.bids.some((value) => value !== null) || gameState.draft.tricks.some((value) => value !== null))
+
+  const leaderBadgeText = !hasRounds
+    ? 'Tied at 0'
+    : leaders.length === 1
+      ? `Lead: ${leaders[0].name} (${leaders[0].totalScore})`
+      : `Tied: ${leaders.map((leader) => leader.name).join(' & ')} (${leaders[0].totalScore})`
+
   const editingRound: RoundRecord | null =
     editingRoundNumber !== null
       ? (gameState.rounds.find((round) => round.roundNumber === editingRoundNumber) ?? null)
@@ -59,12 +76,14 @@ function App() {
   const handleStartGame = () => {
     setShowRoundValidation(false)
     setEditingRoundNumber(null)
+    setIsMobileHistoryOpen(false)
     setGameState((state) => startGame(state))
   }
 
   const handleRematch = () => {
     setShowRoundValidation(false)
     setEditingRoundNumber(null)
+    setIsMobileHistoryOpen(false)
     setGameState((state) => rematchGame(state))
   }
 
@@ -80,6 +99,7 @@ function App() {
     setGameState(resetGame())
     setShowRoundValidation(false)
     setEditingRoundNumber(null)
+    setIsMobileHistoryOpen(false)
     setIsResetDialogOpen(false)
   }
 
@@ -118,8 +138,22 @@ function App() {
   }
 
   const handleUndoLastRound = () => {
+    if (!lastSavedRound) {
+      return
+    }
+
+    setIsUndoDialogOpen(true)
+  }
+
+  const handleCancelUndo = () => {
+    setIsUndoDialogOpen(false)
+  }
+
+  const handleConfirmUndo = () => {
     setShowRoundValidation(false)
     setEditingRoundNumber(null)
+    setIsMobileHistoryOpen(false)
+    setIsUndoDialogOpen(false)
     setGameState((state) => undoLastRound(state))
   }
 
@@ -134,6 +168,11 @@ function App() {
   const handleSaveEditedRound = (roundNumber: number, draft: RoundDraft) => {
     setGameState((state) => updatePastRound(state, roundNumber, draft))
     setEditingRoundNumber(null)
+  }
+
+  const handleDevAutoPlayRound = () => {
+    setShowRoundValidation(false)
+    setGameState((state) => autoPlayRound(state))
   }
 
   const roundPreviewRows = gameState.status === 'active'
@@ -176,47 +215,91 @@ function App() {
     )
   }
 
+  const isSetup = gameState.status === 'setup'
+
   return (
     <>
       <CssBaseline />
-      <Box className="app-shell">
-        <Box className="app-frame">
-          <header className="hero-panel">
-            <Box className={gameState.status === 'setup' ? 'hero-setup-row' : 'hero-standard-row'}>
-              {gameState.status === 'setup' ? (
+      <Box className={`app-shell ${isSetup ? '' : 'app-shell-compact'}`}>
+        <Box className={`app-frame ${isSetup ? '' : 'app-frame-compact'}`}>
+          {isSetup ? (
+            <header className="hero-panel">
+              <Box className="hero-setup-row">
                 <img
                   className="setup-logo-art pixel-art"
                   src={wbig}
                   alt="Wizard joker W logo artwork"
                 />
-              ) : null}
-              <Box className="hero-copy">
-                <Typography className="eyebrow" variant="overline" component="p">
-                  Wizard scorekeeper
-                </Typography>
-                <Typography className="title" component="h1">
-                  Track the trump, bids, and totals.
-                </Typography>
-              </Box>
-
-              {gameState.status === 'setup' ? (
+                <Box className="hero-copy">
+                  <Typography className="eyebrow" variant="overline" component="p">
+                    Wizard scorekeeper
+                  </Typography>
+                  <Typography className="title" component="h1">
+                    Track the trump, bids, and totals.
+                  </Typography>
+                </Box>
                 <img
                   className="setup-joker-art pixel-art"
                   src={jokerBig}
                   alt="Wizard joker card artwork"
                 />
-              ) : null}
-            </Box>
+              </Box>
 
-            <Stack direction="row" spacing={1.5} className="hero-actions">
-              <Button className="primary-button" variant="contained" onClick={handleResetGame}>
-                Reset game
-              </Button>
-            </Stack>
-          </header>
+              <Stack direction="row" spacing={1.5} className="hero-actions">
+                <Button className="primary-button" variant="contained" onClick={handleResetGame}>
+                  Reset game
+                </Button>
+              </Stack>
+            </header>
+          ) : (
+            <header className="compact-top-bar">
+              <Box className="compact-brand-group">
+                <Typography className="compact-brand" component="h1">
+                  WIZARD
+                </Typography>
+                <span className="compact-round-pill">
+                  {gameState.status === 'complete'
+                    ? 'Finished'
+                    : `Rd ${gameState.currentRound}/${gameState.roundCount}`}
+                </span>
+                <span className="compact-leader-pill">{leaderBadgeText}</span>
+              </Box>
+
+              <Box className="compact-bar-actions">
+                {import.meta.env.DEV && gameState.status === 'active' ? (
+                  <Button
+                    className="secondary-button compact-bar-button dev-action-button"
+                    variant="outlined"
+                    onClick={handleDevAutoPlayRound}
+                    title="Local dev only: auto-fill valid random bids & tricks and advance to the next round"
+                  >
+                    Dev: Next Rd
+                  </Button>
+                ) : null}
+                <Button
+                  className="secondary-button compact-bar-button history-toggle-btn"
+                  variant="outlined"
+                  onClick={() => setIsMobileHistoryOpen((prev) => !prev)}
+                >
+                  {isMobileHistoryOpen
+                    ? gameState.status === 'complete'
+                      ? 'Summary'
+                      : `Rd ${gameState.currentRound}`
+                    : `History (${gameState.rounds.length})`}
+                </Button>
+                <Button
+                  className="secondary-button compact-bar-button"
+                  variant="outlined"
+                  onClick={handleResetGame}
+                >
+                  Reset
+                </Button>
+              </Box>
+            </header>
+          )}
 
           <main className="content-grid">
-            {gameState.status === 'setup' ? (
+            {isSetup ? (
               <GameSetupCard
                 status={gameState.status}
                 playerCount={gameState.playerCount}
@@ -229,30 +312,35 @@ function App() {
                 onResetGame={handleResetGame}
               />
             ) : (
-              <Box className="active-game-grid">
-                <Box className="scoreboard-column">
-                  {gameState.status === 'active' ? <StandingsCard gameState={gameState} /> : null}
-                  <ScoreboardCard gameState={gameState} onEditRound={handleStartEditRound} />
+              <Box className={`scorepad-workspace ${isMobileHistoryOpen ? 'show-mobile-history' : ''}`}>
+                <Box className="workspace-primary">
+                  {gameState.status === 'complete' ? (
+                    <PostGameStatsCard
+                      gameState={gameState}
+                      onRematch={handleRematch}
+                      onUndoLastRound={handleUndoLastRound}
+                      onResetGame={handleResetGame}
+                    />
+                  ) : (
+                    <UnifiedScorepadCard
+                      gameState={gameState}
+                      showValidationErrors={showRoundValidation}
+                      onTrumpChange={handleTrumpChange}
+                      onBidChange={handleBidChange}
+                      onTrickChange={handleTrickChange}
+                      onSaveRound={handleSaveRound}
+                      onUndoLastRound={handleUndoLastRound}
+                    />
+                  )}
                 </Box>
-                {gameState.status === 'complete' ? (
-                  <PostGameStatsCard
+
+                <Box className="workspace-history">
+                  <RoundHistoryCard
                     gameState={gameState}
-                    onRematch={handleRematch}
-                    onUndoLastRound={handleUndoLastRound}
-                    onResetGame={handleResetGame}
+                    onEditRound={handleStartEditRound}
+                    onCloseMobile={isMobileHistoryOpen ? () => setIsMobileHistoryOpen(false) : undefined}
                   />
-                ) : (
-                  <RoundEntryCard
-                    gameState={gameState}
-                    showValidationErrors={showRoundValidation}
-                    onTrumpChange={handleTrumpChange}
-                    onBidChange={handleBidChange}
-                    onTrickChange={handleTrickChange}
-                    onSaveRound={handleSaveRound}
-                    onUndoLastRound={handleUndoLastRound}
-                    onResetGame={handleResetGame}
-                  />
-                )}
+                </Box>
               </Box>
             )}
           </main>
@@ -392,6 +480,36 @@ function App() {
               autoFocus={roundDraftSummary.canSubmitRound}
             >
               Save round
+            </Button>
+          </DialogActions>
+        </Dialog>
+
+        <Dialog
+          open={isUndoDialogOpen && lastSavedRound !== null}
+          onClose={handleCancelUndo}
+          aria-labelledby="undo-round-title"
+          aria-describedby="undo-round-description"
+          slotProps={{ paper: { className: 'retro-dialog-paper' } }}
+        >
+          <DialogTitle id="undo-round-title">
+            {lastSavedRound ? `Undo Round ${lastSavedRound.roundNumber}?` : 'Undo last round?'}
+          </DialogTitle>
+          <DialogContent>
+            <DialogContentText id="undo-round-description">
+              {lastSavedRound
+                ? `This will roll back Round ${lastSavedRound.roundNumber} and load its trump, bids, and tricks back into the scorepad for editing.`
+                : 'This will roll back the last saved round for editing.'}
+              {hasUnsavedDraftEntries
+                ? ` Any unsaved entries currently typed for Round ${gameState.currentRound} will be cleared.`
+                : ''}
+            </DialogContentText>
+          </DialogContent>
+          <DialogActions>
+            <Button className="secondary-button" onClick={handleCancelUndo}>
+              Cancel
+            </Button>
+            <Button className="primary-button" onClick={handleConfirmUndo} autoFocus>
+              {lastSavedRound ? `Undo Round ${lastSavedRound.roundNumber}` : 'Undo round'}
             </Button>
           </DialogActions>
         </Dialog>

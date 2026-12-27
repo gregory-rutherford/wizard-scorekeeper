@@ -14,6 +14,7 @@ export type NumericRoundFieldProps = {
   enterKeyHint: 'next' | 'done'
   showRequiredError: boolean
   disabled: boolean
+  compact?: boolean
 }
 
 export function NumericRoundField({
@@ -27,6 +28,7 @@ export function NumericRoundField({
   enterKeyHint,
   showRequiredError,
   disabled,
+  compact = false,
 }: NumericRoundFieldProps) {
   const [rangeErrorState, setRangeErrorState] = useState<{
     message: string
@@ -92,12 +94,13 @@ export function NumericRoundField({
   }
 
   const isRequiredError = showRequiredError && value === null
-  const helperText = rangeError ?? (isRequiredError ? 'Required' : undefined)
+  const helperText = rangeError ?? (isRequiredError ? (compact ? 'Req' : 'Required') : undefined)
 
   return (
     <TextField
-      className="round-field"
-      label={label}
+      className={compact ? 'round-field round-field-compact' : 'round-field'}
+      label={compact ? undefined : label}
+      size={compact ? 'small' : 'medium'}
       type="text"
       placeholder="—"
       value={displayValue}
@@ -110,7 +113,7 @@ export function NumericRoundField({
       error={Boolean(rangeError) || isRequiredError}
       helperText={helperText}
       slotProps={{
-        inputLabel: { shrink: true },
+        inputLabel: compact ? undefined : { shrink: true },
         htmlInput: {
           'aria-label': `${playerName} ${label}`,
           min: 0,

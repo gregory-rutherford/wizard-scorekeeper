@@ -1,11 +1,11 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Press+Start+2P&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
 :root {
   --page-bg: #ffffff;
   --surface-main: #ffffff;
   --surface-soft: #f2f9fd;
-  --ink: #23201f;
-  --ink-muted: #524d4a;
+  --ink: #1e1b1a;
+  --ink-muted: #45403d;
   --accent: #15a9e5;
   --accent-soft: rgba(21, 169, 229, 0.12);
   --border-strong: #23201f;
@@ -15,9 +15,8 @@
   --button-bg: #15a9e5;
   --button-bg-hover: #0f94ca;
   --button-text: #ffffff;
-  --button-shadow: #23201f;
-  --font-pixel: 'Press Start 2P', monospace;
-  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-pixel: 'Chakra Petch', sans-serif;
+  --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 * {
@@ -39,7 +38,8 @@ body {
   min-width: 320px;
   color: var(--ink);
   font-family: var(--font-body);
-  font-size: 15px;
+  font-size: 16px;
+  font-weight: 500;
   line-height: 1.5;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;

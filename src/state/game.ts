@@ -244,6 +244,43 @@ export const rematchGame = (state: GameState): GameState => {
   }
 }
 
+export const autoPlayRound = (state: GameState, random: () => number = Math.random): GameState => {
+  const normalizedState = normalizeGameState(state)
+
+  if (normalizedState.status !== 'active') {
+    return normalizedState
+  }
+
+  const tricks = Array.from({ length: normalizedState.playerCount }, () => 0)
+  for (let card = 0; card < normalizedState.currentRound; card += 1) {
+    const winnerIndex = Math.min(
+      normalizedState.playerCount - 1,
+      Math.floor(random() * normalizedState.playerCount),
+    )
+    tricks[winnerIndex] += 1
+  }
+
+  const bids = tricks.map((trickCount) => {
+    if (random() < 0.6) {
+      return trickCount
+    }
+
+    const offset = random() < 0.5 ? 1 : -1
+    return clamp(trickCount + offset, 0, normalizedState.currentRound)
+  })
+
+  const trump = TRUMP_OPTIONS[Math.min(TRUMP_OPTIONS.length - 1, Math.floor(random() * TRUMP_OPTIONS.length))]
+
+  return submitRound({
+    ...normalizedState,
+    draft: {
+      trump,
+      bids,
+      tricks,
+    },
+  })
+}
+
 export const formatOrdinal = (rank: number): string => {
   const mod100 = rank % 100
   if (mod100 >= 11 && mod100 <= 13) {
