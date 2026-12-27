@@ -230,6 +230,153 @@ export const startGame = (state: GameState): GameState => {
 
 export const resetGame = (): GameState => createInitialGameState()
 
+export const rematchGame = (state: GameState): GameState => {
+  const normalizedState = normalizeGameState(state)
+  const players = createPlayersFromNames(normalizedState.playerNames)
+
+  return {
+    ...normalizedState,
+    status: 'active',
+    currentRound: 1,
+    players,
+    rounds: [],
+    draft: createEmptyRoundDraft(normalizedState.playerCount),
+  }
+}
+
+export const formatOrdinal = (rank: number): string => {
+  const mod100 = rank % 100
+  if (mod100 >= 11 && mod100 <= 13) {
+    return `${rank}th`
+  }
+
+  switch (rank % 10) {
+    case 1:
+      return `${rank}st`
+    case 2:
+      return `${rank}nd`
+    case 3:
+      return `${rank}rd`
+    default:
+      return `${rank}th`
+  }
+}
+
+export type BidBalanceInfo = {
+  roundNumber: number
+  totalBids: number
+  delta: number // totalBids - roundNumber (+ means overbid, - means underbid)
+  roundMinusBids: number // roundNumber - totalBids
+  status: 'over' | 'under' | 'even'
+  label: string
+  shortDelta: string
+}
+
+export const getBidBalance = (roundNumber: number, totalBids: number): BidBalanceInfo => {
+  const delta = totalBids - roundNumber
+  const roundMinusBids = roundNumber - totalBids
+
+  if (delta > 0) {
+    return {
+      roundNumber,
+      totalBids,
+      delta,
+      roundMinusBids,
+      status: 'over',
+      label: `${delta} overbid`,
+      shortDelta: `+${delta}`,
+    }
+  }
+
+  if (delta < 0) {
+    return {
+      roundNumber,
+      totalBids,
+      delta,
+      roundMinusBids,
+      status: 'under',
+      label: `${Math.abs(delta)} underbid`,
+      shortDelta: `${delta}`,
+    }
+  }
+
+  return {
+    roundNumber,
+    totalBids,
+    delta: 0,
+    roundMinusBids: 0,
+    status: 'even',
+    label: 'Even',
+    shortDelta: 'Even',
+  }
+}
+
+export type PlayerStanding = {
+  playerIndex: number
+  id: string
+  name: string
+  totalScore: number
+  rank: number
+  isTied: boolean
+  rankLabel: string
+  pointsBehindLeader: number
+}
+
+export const getPlayerStandings = (players: PlayerScore[]): PlayerStanding[] => {
+  if (players.length === 0) {
+    return []
+  }
+
+  const indexed = players.map((player, playerIndex) => ({
+    playerIndex,
+    id: player.id,
+    name: player.name,
+    totalScore: player.totalScore,
+  }))
+
+  indexed.sort((a, b) => b.totalScore - a.totalScore || a.playerIndex - b.playerIndex)
+
+  const scoreCounts = new Map<number, number>()
+  for (const entry of indexed) {
+    scoreCounts.set(entry.totalScore, (scoreCounts.get(entry.totalScore) ?? 0) + 1)
+  }
+
+  const topScore = indexed[0].totalScore
+  let currentRank = 1
+
+  return indexed.map((entry, index) => {
+    if (index > 0 && entry.totalScore < indexed[index - 1].totalScore) {
+      currentRank = index + 1
+    }
+
+    const isTied = (scoreCounts.get(entry.totalScore) ?? 0) > 1
+
+    return {
+      ...entry,
+      rank: currentRank,
+      isTied,
+      rankLabel: `${isTied ? 'T-' : ''}${formatOrdinal(currentRank)}`,
+      pointsBehindLeader: topScore - entry.totalScore,
+    }
+  })
+}
+
+const recomputePlayersFromRounds = (players: PlayerScore[], rounds: RoundRecord[]): PlayerScore[] => {
+  const lastRound = rounds.length > 0 ? rounds[rounds.length - 1] : null
+
+  return players.map((player, index) => {
+    const totalScore = rounds.reduce((sum, round) => sum + (round.scores[index] ?? 0), 0)
+
+    return {
+      ...player,
+      totalScore,
+      lastBid: lastRound ? (lastRound.bids[index] ?? 0) : 0,
+      lastTricks: lastRound ? (lastRound.tricks[index] ?? 0) : 0,
+      lastScore: lastRound ? (lastRound.scores[index] ?? 0) : 0,
+    }
+  })
+}
+
 export const setDraftTrump = (state: GameState, trump: TrumpSuit): GameState => {
   const normalizedState = normalizeGameState(state)
 
@@ -268,9 +415,13 @@ export type RoundDraftSummary = {
   canSubmitRound: boolean
 }
 
-export const getRoundDraftSummary = (state: GameState): RoundDraftSummary => {
-  const normalizedState = normalizeGameState(state)
-  const expectedTricks = normalizedState.currentRound
+export const validateRoundDraft = (
+  draft: RoundDraft,
+  playerCount: number,
+  expectedTricks: number,
+  playerNames: string[],
+  isActive = true,
+): RoundDraftSummary => {
   const missingBidIndices: number[] = []
   const missingTrickIndices: number[] = []
   const missingBidNames: string[] = []
@@ -279,10 +430,10 @@ export const getRoundDraftSummary = (state: GameState): RoundDraftSummary => {
   let totalBids = 0
   let totalTricks = 0
 
-  for (let index = 0; index < normalizedState.playerCount; index += 1) {
-    const playerName = normalizedState.players[index]?.name ?? normalizedState.playerNames[index] ?? `Player ${index + 1}`
-    const bid = normalizedState.draft.bids[index] ?? null
-    const tricks = normalizedState.draft.tricks[index] ?? null
+  for (let index = 0; index < playerCount; index += 1) {
+    const playerName = playerNames[index] ?? `Player ${index + 1}`
+    const bid = draft.bids[index] ?? null
+    const tricks = draft.tricks[index] ?? null
 
     if (bid === null) {
       missingBidIndices.push(index)
@@ -302,7 +453,7 @@ export const getRoundDraftSummary = (state: GameState): RoundDraftSummary => {
   const hasMissingEntries = missingBidIndices.length > 0 || missingTrickIndices.length > 0
   const tricksDelta = totalTricks - expectedTricks
   const isTricksTotalValid = missingTrickIndices.length === 0 && totalTricks === expectedTricks
-  const canSubmitRound = normalizedState.status === 'active' && !hasMissingEntries && isTricksTotalValid
+  const canSubmitRound = isActive && !hasMissingEntries && isTricksTotalValid
 
   return {
     expectedTricks,
@@ -317,6 +468,22 @@ export const getRoundDraftSummary = (state: GameState): RoundDraftSummary => {
     isTricksTotalValid,
     canSubmitRound,
   }
+}
+
+export const getRoundDraftSummary = (state: GameState): RoundDraftSummary => {
+  const normalizedState = normalizeGameState(state)
+  const names = Array.from(
+    { length: normalizedState.playerCount },
+    (_, index) => normalizedState.players[index]?.name ?? normalizedState.playerNames[index] ?? `Player ${index + 1}`,
+  )
+
+  return validateRoundDraft(
+    normalizedState.draft,
+    normalizedState.playerCount,
+    normalizedState.currentRound,
+    names,
+    normalizedState.status === 'active',
+  )
 }
 
 export const setDraftValue = (
@@ -372,14 +539,6 @@ export const submitRound = (state: GameState): GameState => {
   const tricks = normalizedState.draft.tricks.slice(0, normalizedState.playerCount).map((value) => value ?? 0)
   const scores = bids.map((bid, index) => calculateRoundScore(bid, tricks[index] ?? 0))
 
-  const updatedPlayers = normalizedState.players.map((player, index) => ({
-    ...player,
-    lastBid: bids[index] ?? 0,
-    lastTricks: tricks[index] ?? 0,
-    lastScore: scores[index] ?? 0,
-    totalScore: player.totalScore + (scores[index] ?? 0),
-  }))
-
   const roundRecord: RoundRecord = {
     roundNumber: normalizedState.currentRound,
     trump: normalizedState.draft.trump,
@@ -388,6 +547,8 @@ export const submitRound = (state: GameState): GameState => {
     scores,
   }
 
+  const updatedRounds = [...normalizedState.rounds, roundRecord]
+  const updatedPlayers = recomputePlayersFromRounds(normalizedState.players, updatedRounds)
   const nextRound = normalizedState.currentRound + 1
   const complete = nextRound > normalizedState.roundCount
 
@@ -396,7 +557,243 @@ export const submitRound = (state: GameState): GameState => {
     status: complete ? 'complete' : 'active',
     currentRound: complete ? normalizedState.roundCount : nextRound,
     players: updatedPlayers,
-    rounds: [...normalizedState.rounds, roundRecord],
+    rounds: updatedRounds,
     draft: createEmptyRoundDraft(normalizedState.playerCount),
+  }
+}
+
+export const undoLastRound = (state: GameState): GameState => {
+  const normalizedState = normalizeGameState(state)
+
+  if ((normalizedState.status !== 'active' && normalizedState.status !== 'complete') || normalizedState.rounds.length === 0) {
+    return normalizedState
+  }
+
+  const lastRound = normalizedState.rounds[normalizedState.rounds.length - 1]
+  const remainingRounds = normalizedState.rounds.slice(0, -1)
+  const updatedPlayers = recomputePlayersFromRounds(normalizedState.players, remainingRounds)
+
+  return {
+    ...normalizedState,
+    status: 'active',
+    currentRound: lastRound.roundNumber,
+    players: updatedPlayers,
+    rounds: remainingRounds,
+    draft: {
+      trump: lastRound.trump,
+      bids: Array.from({ length: normalizedState.playerCount }, (_, index) => lastRound.bids[index] ?? 0),
+      tricks: Array.from({ length: normalizedState.playerCount }, (_, index) => lastRound.tricks[index] ?? 0),
+    },
+  }
+}
+
+export const updatePastRound = (state: GameState, roundNumber: number, draft: RoundDraft): GameState => {
+  const normalizedState = normalizeGameState(state)
+
+  if (normalizedState.status !== 'active' && normalizedState.status !== 'complete') {
+    return normalizedState
+  }
+
+  const roundIndex = normalizedState.rounds.findIndex((round) => round.roundNumber === roundNumber)
+
+  if (roundIndex === -1) {
+    return normalizedState
+  }
+
+  const names = normalizedState.players.map((player) => player.name)
+  const summary = validateRoundDraft(draft, normalizedState.playerCount, roundNumber, names, true)
+
+  if (!summary.canSubmitRound) {
+    return normalizedState
+  }
+
+  const bids = draft.bids.slice(0, normalizedState.playerCount).map((value) => value ?? 0)
+  const tricks = draft.tricks.slice(0, normalizedState.playerCount).map((value) => value ?? 0)
+
+  const hasInvalidRange = bids.some((v) => !Number.isInteger(v) || v < 0 || v > roundNumber)
+    || tricks.some((v) => !Number.isInteger(v) || v < 0 || v > roundNumber)
+
+  if (hasInvalidRange) {
+    return normalizedState
+  }
+
+  const scores = bids.map((bid, index) => calculateRoundScore(bid, tricks[index] ?? 0))
+
+  const updatedRound: RoundRecord = {
+    roundNumber,
+    trump: isTrumpSuit(draft.trump) ? draft.trump : normalizedState.rounds[roundIndex].trump,
+    bids,
+    tricks,
+    scores,
+  }
+
+  const updatedRounds = normalizedState.rounds.map((round, index) => (index === roundIndex ? updatedRound : round))
+  const updatedPlayers = recomputePlayersFromRounds(normalizedState.players, updatedRounds)
+
+  return {
+    ...normalizedState,
+    players: updatedPlayers,
+    rounds: updatedRounds,
+  }
+}
+
+export type PostGameAward = {
+  id: string
+  title: string
+  winnerText: string
+  detail: string
+}
+
+export type PostGameStats = {
+  standings: PlayerStanding[]
+  awards: PostGameAward[]
+  totalRoundsPlayed: number
+}
+
+const formatWinnerNames = (names: string[]): string => {
+  if (names.length === 0) {
+    return ''
+  }
+
+  if (names.length === 1) {
+    return names[0]
+  }
+
+  if (names.length === 2) {
+    return `${names[0]} & ${names[1]}`
+  }
+
+  return `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}`
+}
+
+export const getPostGameStats = (state: GameState): PostGameStats => {
+  const normalizedState = normalizeGameState(state)
+  const standings = getPlayerStandings(normalizedState.players)
+  const totalRoundsPlayed = normalizedState.rounds.length
+  const awards: PostGameAward[] = []
+
+  if (normalizedState.players.length === 0 || totalRoundsPlayed === 0) {
+    return { standings, awards, totalRoundsPlayed }
+  }
+
+  const playerMetrics = normalizedState.players.map((player, playerIndex) => {
+    let exactBids = 0
+    let currentStreak = 0
+    let longestHitStreak = 0
+    let zeroBidHits = 0
+    let bestScore = -Infinity
+    let bestRoundNumber = 1
+    let worstScore = Infinity
+    let worstRoundNumber = 1
+
+    for (const round of normalizedState.rounds) {
+      const bid = round.bids[playerIndex] ?? 0
+      const tricks = round.tricks[playerIndex] ?? 0
+      const score = round.scores[playerIndex] ?? 0
+
+      if (bid === tricks) {
+        exactBids += 1
+        currentStreak += 1
+        if (currentStreak > longestHitStreak) {
+          longestHitStreak = currentStreak
+        }
+        if (bid === 0) {
+          zeroBidHits += 1
+        }
+      } else {
+        currentStreak = 0
+      }
+
+      if (score > bestScore) {
+        bestScore = score
+        bestRoundNumber = round.roundNumber
+      }
+
+      if (score < worstScore) {
+        worstScore = score
+        worstRoundNumber = round.roundNumber
+      }
+    }
+
+    return {
+      name: player.name,
+      exactBids,
+      accuracyPct: Math.round((exactBids / totalRoundsPlayed) * 100),
+      longestHitStreak,
+      zeroBidHits,
+      bestScore,
+      bestRoundNumber,
+      worstScore,
+      worstRoundNumber,
+    }
+  })
+
+  // Most Accurate
+  const maxExactBids = Math.max(...playerMetrics.map((metric) => metric.exactBids))
+  if (maxExactBids > 0) {
+    const winners = playerMetrics.filter((metric) => metric.exactBids === maxExactBids)
+    const pct = winners[0].accuracyPct
+    awards.push({
+      id: 'most-accurate',
+      title: 'Most Accurate',
+      winnerText: formatWinnerNames(winners.map((w) => w.name)),
+      detail: `${maxExactBids}/${totalRoundsPlayed} exact bids (${pct}%)`,
+    })
+  }
+
+  // Longest Hit Streak
+  const maxStreak = Math.max(...playerMetrics.map((metric) => metric.longestHitStreak))
+  if (maxStreak >= 2) {
+    const winners = playerMetrics.filter((metric) => metric.longestHitStreak === maxStreak)
+    awards.push({
+      id: 'longest-streak',
+      title: 'Longest Streak',
+      winnerText: formatWinnerNames(winners.map((w) => w.name)),
+      detail: `${maxStreak} exact rounds in a row`,
+    })
+  }
+
+  // Biggest Round
+  const maxBestScore = Math.max(...playerMetrics.map((metric) => metric.bestScore))
+  if (Number.isFinite(maxBestScore)) {
+    const winners = playerMetrics.filter((metric) => metric.bestScore === maxBestScore)
+    const roundRef = winners.length === 1 ? ` in Rd ${winners[0].bestRoundNumber}` : ''
+    awards.push({
+      id: 'biggest-round',
+      title: 'Biggest Round',
+      winnerText: formatWinnerNames(winners.map((w) => w.name)),
+      detail: `${maxBestScore >= 0 ? `+${maxBestScore}` : maxBestScore} pts${roundRef}`,
+    })
+  }
+
+  // Roughest Round
+  const minWorstScore = Math.min(...playerMetrics.map((metric) => metric.worstScore))
+  if (Number.isFinite(minWorstScore) && minWorstScore < 0) {
+    const winners = playerMetrics.filter((metric) => metric.worstScore === minWorstScore)
+    const roundRef = winners.length === 1 ? ` in Rd ${winners[0].worstRoundNumber}` : ''
+    awards.push({
+      id: 'roughest-round',
+      title: 'Roughest Round',
+      winnerText: formatWinnerNames(winners.map((w) => w.name)),
+      detail: `${minWorstScore} pts${roundRef}`,
+    })
+  }
+
+  // Zero-Bid Hero
+  const maxZeroHits = Math.max(...playerMetrics.map((metric) => metric.zeroBidHits))
+  if (maxZeroHits > 0) {
+    const winners = playerMetrics.filter((metric) => metric.zeroBidHits === maxZeroHits)
+    awards.push({
+      id: 'zero-bid-hero',
+      title: 'Zero-Bid Hero',
+      winnerText: formatWinnerNames(winners.map((w) => w.name)),
+      detail: `${maxZeroHits} perfect zero ${maxZeroHits === 1 ? 'bid' : 'bids'}`,
+    })
+  }
+
+  return {
+    standings,
+    awards,
+    totalRoundsPlayed,
   }
 }

@@ -1,4 +1,4 @@
-﻿.app-shell {
+.app-shell {
   min-height: 100svh;
   padding: 16px;
 }
@@ -621,6 +621,303 @@
   font-size: 0.76rem;
   color: var(--ink-muted);
   line-height: 1.15;
+}
+
+.scoreboard-column {
+  display: grid;
+  gap: 20px;
+}
+
+/* Standings / Leader box */
+.leader-chip {
+  height: auto !important;
+  padding: 5px 8px;
+  border: 2px solid #9a6700 !important;
+  border-radius: 0 !important;
+  background: #fff7e0 !important;
+  color: var(--ink) !important;
+  font-size: 0.8rem !important;
+  font-weight: 700 !important;
+}
+
+.standings-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.standings-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 2px solid var(--border-strong);
+  background: var(--surface-soft);
+}
+
+.standings-item-leader {
+  background: #fff8dc;
+  border-color: #9a6700;
+}
+
+.standings-rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  padding: 2px 7px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface-main);
+  font-size: 0.76rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.standings-rank-first {
+  background: #f6c445;
+  border-color: #9a6700;
+  color: var(--ink);
+}
+
+.standings-name {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.standings-score-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.standings-score {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.standings-gap {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.standings-lead-tag {
+  padding: 2px 6px;
+  border: 1.5px solid #9a6700;
+  background: var(--surface-main);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* Live Round Bid Balance box under Running Totals */
+.bid-balance-box {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 2px solid var(--border-strong);
+  background: var(--surface-soft);
+}
+
+.bid-balance-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bid-balance-title {
+  margin: 0 !important;
+  font-size: 0.88rem !important;
+  font-weight: 700 !important;
+  color: var(--ink) !important;
+}
+
+.bid-balance-meta {
+  margin: 0 !important;
+  font-size: 0.84rem !important;
+  color: var(--ink-muted) !important;
+  line-height: 1.4 !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.bid-balance-badge,
+.history-bid-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1.5px solid var(--border-strong);
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  background: var(--surface-main);
+  color: var(--ink);
+}
+
+.bid-balance-over {
+  background: #fff4e5;
+  border-color: #b54708;
+}
+
+.bid-balance-under {
+  background: #e8f4fc;
+  border-color: #0b6488;
+}
+
+.bid-balance-even {
+  background: #e6f7ec;
+  border-color: #1b6b3a;
+}
+
+.bid-balance-pending {
+  background: var(--surface-soft);
+  border-color: var(--border-strong);
+}
+
+/* History edit button & undo button */
+.history-edit-button {
+  min-width: 0 !important;
+  min-height: 28px !important;
+  padding: 3px 10px !important;
+  border: 1.5px solid var(--border-strong) !important;
+  border-radius: 0 !important;
+  font-size: 0.74rem !important;
+  font-weight: 700 !important;
+  text-transform: uppercase !important;
+  color: var(--ink) !important;
+  background: var(--surface-main) !important;
+}
+
+.history-edit-button:hover {
+  background: var(--accent-soft) !important;
+}
+
+.action-stack {
+  margin-top: 6px;
+}
+
+.undo-round-button {
+  min-height: 40px !important;
+  font-size: 0.82rem !important;
+}
+
+.edit-round-form {
+  margin-top: 14px;
+}
+
+/* Post-game podium & awards */
+.podium-section,
+.awards-section {
+  display: grid;
+  gap: 10px;
+}
+
+.podium-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+}
+
+.podium-card {
+  display: grid;
+  gap: 6px;
+  padding: 14px 12px;
+  border: 2.5px solid var(--border-strong);
+  text-align: center;
+  background: var(--surface-soft);
+}
+
+.podium-tier-gold {
+  background: #fff8dc;
+  border-color: #9a6700;
+  box-shadow: 4px 4px 0 #9a6700;
+}
+
+.podium-tier-silver {
+  background: #f2f5f8;
+  border-color: #475467;
+}
+
+.podium-tier-bronze {
+  background: #fdf0e4;
+  border-color: #93370d;
+}
+
+.podium-rank {
+  display: inline-block;
+  margin: 0 auto;
+  padding: 2px 8px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface-main);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.podium-name {
+  margin: 0 !important;
+  font-size: 0.94rem !important;
+  font-weight: 700 !important;
+  color: var(--ink) !important;
+}
+
+.podium-score {
+  margin: 0 !important;
+  font-size: 0.86rem !important;
+  font-weight: 600 !important;
+  color: var(--ink-muted) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.post-game-rest-list {
+  margin-top: 4px;
+}
+
+.awards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 10px;
+}
+
+.award-card {
+  display: grid;
+  gap: 3px;
+  padding: 12px;
+  border: 2px solid var(--border-strong);
+  background: var(--surface-soft);
+}
+
+.award-title {
+  margin: 0 !important;
+  font-size: 0.74rem !important;
+  font-weight: 700 !important;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--accent) !important;
+}
+
+.award-winner {
+  margin: 0 !important;
+  font-size: 0.94rem !important;
+  font-weight: 700 !important;
+  color: var(--ink) !important;
+}
+
+.award-detail {
+  margin: 0 !important;
+  font-size: 0.82rem !important;
+  color: var(--ink-muted) !important;
 }
 
 @media (max-width: 600px) {

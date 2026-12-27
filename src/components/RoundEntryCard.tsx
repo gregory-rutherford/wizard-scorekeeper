@@ -1,7 +1,8 @@
 import { Box, Button, Card, CardContent, Chip, MenuItem, Stack, TextField, Typography } from '@mui/material'
-import { useRef, useState } from 'react'
-import { formatTrumpSuit, getRoundDraftSummary, shouldAutoAdvanceRoundInput, TRUMP_OPTIONS } from '../state/game'
+import { useRef } from 'react'
+import { formatTrumpSuit, getRoundDraftSummary, TRUMP_OPTIONS } from '../state/game'
 import type { GameState, RoundDraftValue, TrumpSuit } from '../types/game'
+import { NumericRoundField } from './NumericRoundField'
 
 type RoundEntryCardProps = {
   gameState: GameState
@@ -10,131 +11,8 @@ type RoundEntryCardProps = {
   onBidChange: (playerIndex: number, value: RoundDraftValue) => void
   onTrickChange: (playerIndex: number, value: RoundDraftValue) => void
   onSaveRound: () => void
+  onUndoLastRound: () => void
   onResetGame: () => void
-}
-
-type NumericRoundFieldProps = {
-  label: string
-  playerName: string
-  value: RoundDraftValue
-  maxValue: number
-  onChange: (value: RoundDraftValue) => void
-  onAdvance: () => void
-  inputRef: (element: HTMLInputElement | null) => void
-  enterKeyHint: 'next' | 'done'
-  showRequiredError: boolean
-  disabled: boolean
-}
-
-function NumericRoundField({
-  label,
-  playerName,
-  value,
-  maxValue,
-  onChange,
-  onAdvance,
-  inputRef,
-  enterKeyHint,
-  showRequiredError,
-  disabled,
-}: NumericRoundFieldProps) {
-  const [rangeErrorState, setRangeErrorState] = useState<{
-    message: string
-    value: RoundDraftValue
-    maxValue: number
-  } | null>(null)
-  const selectOnMouseUpRef = useRef(false)
-
-  const displayValue = value === null ? '' : String(value)
-  const rangeError =
-    rangeErrorState && rangeErrorState.value === value && rangeErrorState.maxValue === maxValue
-      ? rangeErrorState.message
-      : null
-
-  const handleTextChange = (nextValue: string) => {
-    if (nextValue === '') {
-      setRangeErrorState(null)
-      onChange(null)
-      return
-    }
-
-    if (!/^\d+$/.test(nextValue)) {
-      return
-    }
-
-    const parsedValue = Number(nextValue)
-
-    if (parsedValue > maxValue) {
-      setRangeErrorState({ message: `Max ${maxValue}`, value, maxValue })
-      return
-    }
-
-    setRangeErrorState(null)
-    onChange(parsedValue)
-
-    if (shouldAutoAdvanceRoundInput(parsedValue, maxValue)) {
-      onAdvance()
-    }
-  }
-
-  const handleFocus = (event: React.FocusEvent<HTMLInputElement>) => {
-    selectOnMouseUpRef.current = true
-    event.currentTarget.select()
-  }
-
-  const handleMouseUp = (event: React.MouseEvent<HTMLInputElement>) => {
-    if (selectOnMouseUpRef.current) {
-      event.preventDefault()
-      selectOnMouseUpRef.current = false
-    }
-  }
-
-  const handleBlur = () => {
-    selectOnMouseUpRef.current = false
-    setRangeErrorState(null)
-  }
-
-  const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Enter') {
-      event.preventDefault()
-      onAdvance()
-    }
-  }
-
-  const isRequiredError = showRequiredError && value === null
-  const helperText = rangeError ?? (isRequiredError ? 'Required' : undefined)
-
-  return (
-    <TextField
-      className="round-field"
-      label={label}
-      type="text"
-      placeholder="—"
-      value={displayValue}
-      onChange={(event) => handleTextChange(event.target.value)}
-      onFocus={handleFocus}
-      onMouseUp={handleMouseUp}
-      onBlur={handleBlur}
-      onKeyDown={handleKeyDown}
-      inputRef={inputRef}
-      error={Boolean(rangeError) || isRequiredError}
-      helperText={helperText}
-      slotProps={{
-        inputLabel: { shrink: true },
-        htmlInput: {
-          'aria-label': `${playerName} ${label}`,
-          min: 0,
-          max: maxValue,
-          inputMode: 'numeric',
-          pattern: '[0-9]*',
-          enterKeyHint,
-          autoComplete: 'off',
-        },
-      }}
-      disabled={disabled}
-      fullWidth
-    />
-  )
 }
 
 export function RoundEntryCard({
@@ -144,12 +22,14 @@ export function RoundEntryCard({
   onBidChange,
   onTrickChange,
   onSaveRound,
+  onUndoLastRound,
   onResetGame,
 }: RoundEntryCardProps) {
   const isActive = gameState.status === 'active'
   const isComplete = gameState.status === 'complete'
   const maxRoundValue = gameState.currentRound
   const summary = getRoundDraftSummary(gameState)
+  const lastRound = gameState.rounds.length > 0 ? gameState.rounds[gameState.rounds.length - 1] : null
 
   const bidInputRefs = useRef<(HTMLInputElement | null)[]>([])
   const trickInputRefs = useRef<(HTMLInputElement | null)[]>([])
@@ -300,20 +180,33 @@ export function RoundEntryCard({
           )}
         </Stack>
 
-        <Stack direction="row" spacing={1.5} className="action-row">
-          <Button
-            ref={saveButtonRef}
-            className="primary-button"
-            variant="contained"
-            fullWidth
-            onClick={onSaveRound}
-            disabled={!isActive}
-          >
-            Save round
-          </Button>
-          <Button className="secondary-button" variant="outlined" fullWidth onClick={onResetGame}>
-            Reset
-          </Button>
+        <Stack spacing={1.25} className="action-stack">
+          <Stack direction="row" spacing={1.5} className="action-row">
+            <Button
+              ref={saveButtonRef}
+              className="primary-button"
+              variant="contained"
+              fullWidth
+              onClick={onSaveRound}
+              disabled={!isActive}
+            >
+              Save round
+            </Button>
+            <Button className="secondary-button" variant="outlined" fullWidth onClick={onResetGame}>
+              Reset
+            </Button>
+          </Stack>
+
+          {lastRound ? (
+            <Button
+              className="secondary-button undo-round-button"
+              variant="outlined"
+              fullWidth
+              onClick={onUndoLastRound}
+            >
+              Undo Round {lastRound.roundNumber}
+            </Button>
+          ) : null}
         </Stack>
       </CardContent>
     </Card>

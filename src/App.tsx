@@ -1,15 +1,19 @@
 import { Box, Button, CssBaseline, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material'
 import { useState } from 'react'
 import { useAtom } from 'jotai'
+import { EditRoundDialog } from './components/EditRoundDialog'
 import { GameSetupCard } from './components/GameSetupCard'
+import { PostGameStatsCard } from './components/PostGameStatsCard'
 import { RoundEntryCard } from './components/RoundEntryCard'
 import { ScoreboardCard } from './components/ScoreboardCard'
+import { StandingsCard } from './components/StandingsCard'
 import {
   calculateRoundScore,
   formatTrumpSuit,
   gameStateAtom,
   getRoundDraftSummary,
   normalizeGameState,
+  rematchGame,
   resetGame,
   setDraftTrump,
   setDraftValue,
@@ -18,8 +22,10 @@ import {
   setRoundCount,
   startGame,
   submitRound,
+  undoLastRound,
+  updatePastRound,
 } from './state/game'
-import type { RoundDraftValue } from './types/game'
+import type { RoundDraft, RoundDraftValue, RoundRecord } from './types/game'
 import jokerBig from './assets/jokerbig.png'
 import wbig from './assets/wbig.png'
 import './App.css'
@@ -30,8 +36,13 @@ function App() {
   const [isResetDialogOpen, setIsResetDialogOpen] = useState(false)
   const [isSaveDialogOpen, setIsSaveDialogOpen] = useState(false)
   const [showRoundValidation, setShowRoundValidation] = useState(false)
+  const [editingRoundNumber, setEditingRoundNumber] = useState<number | null>(null)
 
   const roundDraftSummary = getRoundDraftSummary(gameState)
+  const editingRound: RoundRecord | null =
+    editingRoundNumber !== null
+      ? (gameState.rounds.find((round) => round.roundNumber === editingRoundNumber) ?? null)
+      : null
 
   const handlePlayerCountChange = (value: number) => {
     setGameState((state) => setPlayerCount(state, value))
@@ -47,7 +58,14 @@ function App() {
 
   const handleStartGame = () => {
     setShowRoundValidation(false)
+    setEditingRoundNumber(null)
     setGameState((state) => startGame(state))
+  }
+
+  const handleRematch = () => {
+    setShowRoundValidation(false)
+    setEditingRoundNumber(null)
+    setGameState((state) => rematchGame(state))
   }
 
   const handleResetGame = () => {
@@ -61,6 +79,7 @@ function App() {
   const handleConfirmReset = () => {
     setGameState(resetGame())
     setShowRoundValidation(false)
+    setEditingRoundNumber(null)
     setIsResetDialogOpen(false)
   }
 
@@ -96,6 +115,25 @@ function App() {
     setGameState((state) => submitRound(state))
     setShowRoundValidation(false)
     setIsSaveDialogOpen(false)
+  }
+
+  const handleUndoLastRound = () => {
+    setShowRoundValidation(false)
+    setEditingRoundNumber(null)
+    setGameState((state) => undoLastRound(state))
+  }
+
+  const handleStartEditRound = (round: RoundRecord) => {
+    setEditingRoundNumber(round.roundNumber)
+  }
+
+  const handleCloseEditRound = () => {
+    setEditingRoundNumber(null)
+  }
+
+  const handleSaveEditedRound = (roundNumber: number, draft: RoundDraft) => {
+    setGameState((state) => updatePastRound(state, roundNumber, draft))
+    setEditingRoundNumber(null)
   }
 
   const roundPreviewRows = gameState.status === 'active'
@@ -192,16 +230,29 @@ function App() {
               />
             ) : (
               <Box className="active-game-grid">
-                <ScoreboardCard gameState={gameState} />
-                <RoundEntryCard
-                  gameState={gameState}
-                  showValidationErrors={showRoundValidation}
-                  onTrumpChange={handleTrumpChange}
-                  onBidChange={handleBidChange}
-                  onTrickChange={handleTrickChange}
-                  onSaveRound={handleSaveRound}
-                  onResetGame={handleResetGame}
-                />
+                <Box className="scoreboard-column">
+                  {gameState.status === 'active' ? <StandingsCard gameState={gameState} /> : null}
+                  <ScoreboardCard gameState={gameState} onEditRound={handleStartEditRound} />
+                </Box>
+                {gameState.status === 'complete' ? (
+                  <PostGameStatsCard
+                    gameState={gameState}
+                    onRematch={handleRematch}
+                    onUndoLastRound={handleUndoLastRound}
+                    onResetGame={handleResetGame}
+                  />
+                ) : (
+                  <RoundEntryCard
+                    gameState={gameState}
+                    showValidationErrors={showRoundValidation}
+                    onTrumpChange={handleTrumpChange}
+                    onBidChange={handleBidChange}
+                    onTrickChange={handleTrickChange}
+                    onSaveRound={handleSaveRound}
+                    onUndoLastRound={handleUndoLastRound}
+                    onResetGame={handleResetGame}
+                  />
+                )}
               </Box>
             )}
           </main>
@@ -344,6 +395,16 @@ function App() {
             </Button>
           </DialogActions>
         </Dialog>
+
+        {editingRound ? (
+          <EditRoundDialog
+            key={`edit-round-${editingRound.roundNumber}`}
+            round={editingRound}
+            players={gameState.players}
+            onClose={handleCloseEditRound}
+            onSave={handleSaveEditedRound}
+          />
+        ) : null}
       </Box>
     </>
   )

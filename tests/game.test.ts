@@ -3,13 +3,19 @@ import { describe, it } from 'node:test'
 import {
   createInitialGameState,
   formatTrumpSuit,
+  getBidBalance,
+  getPlayerStandings,
+  getPostGameStats,
   getRoundDraftSummary,
   normalizeGameState,
+  rematchGame,
   setDraftTrump,
   setDraftValue,
   shouldAutoAdvanceRoundInput,
   startGame,
   submitRound,
+  undoLastRound,
+  updatePastRound,
 } from '../src/state/game.ts'
 import type { GameState } from '../src/types/game.ts'
 
@@ -207,5 +213,155 @@ describe('Trump tracking, formatting, and storage normalization', () => {
     assert.equal(rehydrated.rounds[0].trump, 'Diamonds')
     assert.equal(formatTrumpSuit('Hearts'), '♥ Hearts')
     assert.equal(formatTrumpSuit('No Trump'), 'No Trump')
+  })
+})
+
+describe('Bid over/under balance, standings, rewind/edit, and post-game stats', () => {
+  it('computes overbid, underbid, and even bid balances', () => {
+    const over = getBidBalance(2, 3)
+    assert.equal(over.status, 'over')
+    assert.equal(over.roundMinusBids, -1)
+    assert.equal(over.label, '1 overbid')
+    assert.equal(over.shortDelta, '+1')
+
+    const under = getBidBalance(5, 3)
+    assert.equal(under.status, 'under')
+    assert.equal(under.roundMinusBids, 2)
+    assert.equal(under.label, '2 underbid')
+    assert.equal(under.shortDelta, '-2')
+
+    const even = getBidBalance(4, 4)
+    assert.equal(even.status, 'even')
+    assert.equal(even.roundMinusBids, 0)
+    assert.equal(even.label, 'Even')
+  })
+
+  it('ranks player standings with tie-aware labels and points behind leader', () => {
+    const started = startGame(createInitialGameState())
+    const players = started.players.map((player, index) => ({
+      ...player,
+      totalScore: [50, 80, 80, 20][index],
+    }))
+
+    const standings = getPlayerStandings(players)
+    assert.deepEqual(
+      standings.map((s) => ({ name: s.name, rankLabel: s.rankLabel, behind: s.pointsBehindLeader })),
+      [
+        { name: 'Player 2', rankLabel: 'T-1st', behind: 0 },
+        { name: 'Player 3', rankLabel: 'T-1st', behind: 0 },
+        { name: 'Player 1', rankLabel: '3rd', behind: 30 },
+        { name: 'Player 4', rankLabel: '4th', behind: 60 },
+      ],
+    )
+  })
+
+  it('supports undoing the last round and editing an earlier round in place with score recalculation', () => {
+    let state = startGame(createInitialGameState())
+    // Round 1: Player 1 bids 1/1 (+30), others 0/0 (+20)
+    state = setDraftTrump(state, 'Hearts')
+    state = setDraftValue(state, 'bids', 0, 1)
+    state = setDraftValue(state, 'bids', 1, 0)
+    state = setDraftValue(state, 'bids', 2, 0)
+    state = setDraftValue(state, 'bids', 3, 0)
+    state = setDraftValue(state, 'tricks', 0, 1)
+    state = setDraftValue(state, 'tricks', 1, 0)
+    state = setDraftValue(state, 'tricks', 2, 0)
+    state = setDraftValue(state, 'tricks', 3, 0)
+    state = submitRound(state)
+
+    // Round 2: Player 2 bids 2/2 (+40), others 0/0 (+20)
+    state = setDraftTrump(state, 'Clubs')
+    state = setDraftValue(state, 'bids', 0, 0)
+    state = setDraftValue(state, 'bids', 1, 2)
+    state = setDraftValue(state, 'bids', 2, 0)
+    state = setDraftValue(state, 'bids', 3, 0)
+    state = setDraftValue(state, 'tricks', 0, 0)
+    state = setDraftValue(state, 'tricks', 1, 2)
+    state = setDraftValue(state, 'tricks', 2, 0)
+    state = setDraftValue(state, 'tricks', 3, 0)
+    state = submitRound(state)
+
+    assert.equal(state.currentRound, 3)
+    assert.deepEqual(state.players.map((p) => p.totalScore), [50, 60, 40, 40])
+
+    // Edit Round 1 in place: suppose Player 1 actually bid 0 (missed by 1 -> -10 instead of +30)
+    const edited = updatePastRound(state, 1, {
+      trump: 'Diamonds',
+      bids: [0, 0, 0, 0],
+      tricks: [1, 0, 0, 0],
+    })
+    assert.equal(edited.rounds.length, 2)
+    assert.equal(edited.rounds[0].trump, 'Diamonds')
+    assert.deepEqual(edited.players.map((p) => p.totalScore), [10, 60, 40, 40])
+
+    // Reject invalid edit where tricks don't sum to round 1
+    const rejectedEdit = updatePastRound(edited, 1, {
+      trump: 'Spades',
+      bids: [0, 0, 0, 0],
+      tricks: [1, 1, 0, 0],
+    })
+    assert.equal(rejectedEdit.rounds[0].trump, 'Diamonds')
+
+    // Undo Round 2 -> restores Round 2 into draft and rolls totals back to Round 1 only
+    const undone = undoLastRound(edited)
+    assert.equal(undone.status, 'active')
+    assert.equal(undone.currentRound, 2)
+    assert.equal(undone.rounds.length, 1)
+    assert.equal(undone.draft.trump, 'Clubs')
+    assert.deepEqual(undone.draft.bids, [0, 2, 0, 0])
+    assert.deepEqual(undone.draft.tricks, [0, 2, 0, 0])
+    assert.deepEqual(undone.players.map((p) => p.totalScore), [-10, 20, 20, 20])
+  })
+
+  it('computes post-game podium, awards, undo from completed state, and rematch with same players', () => {
+    let state = startGame({
+      ...createInitialGameState(),
+      playerCount: 2,
+      roundCount: 2,
+      playerNames: ['Alice', 'Bob'],
+    })
+
+    // Round 1: Alice 1/1 (+30), Bob 0/0 (+20)
+    state = setDraftValue(state, 'bids', 0, 1)
+    state = setDraftValue(state, 'bids', 1, 0)
+    state = setDraftValue(state, 'tricks', 0, 1)
+    state = setDraftValue(state, 'tricks', 1, 0)
+    state = submitRound(state)
+
+    // Round 2: Alice 2/2 (+40), Bob 1/0 (-10)
+    state = setDraftValue(state, 'bids', 0, 2)
+    state = setDraftValue(state, 'bids', 1, 1)
+    state = setDraftValue(state, 'tricks', 0, 2)
+    state = setDraftValue(state, 'tricks', 1, 0)
+    state = submitRound(state)
+
+    assert.equal(state.status, 'complete')
+
+    const stats = getPostGameStats(state)
+    assert.equal(stats.totalRoundsPlayed, 2)
+    assert.equal(stats.standings[0].name, 'Alice')
+    assert.equal(stats.standings[0].totalScore, 70)
+    assert.equal(stats.standings[1].name, 'Bob')
+    assert.equal(stats.standings[1].totalScore, 10)
+
+    const awardMap = new Map(stats.awards.map((award) => [award.id, award]))
+    assert.equal(awardMap.get('most-accurate')?.winnerText, 'Alice')
+    assert.equal(awardMap.get('longest-streak')?.winnerText, 'Alice')
+    assert.equal(awardMap.get('biggest-round')?.winnerText, 'Alice')
+    assert.equal(awardMap.get('roughest-round')?.winnerText, 'Bob')
+    assert.equal(awardMap.get('zero-bid-hero')?.winnerText, 'Bob')
+
+    // Undo final round reopens active game on Round 2
+    const reopened = undoLastRound(state)
+    assert.equal(reopened.status, 'active')
+    assert.equal(reopened.currentRound, 2)
+
+    // Rematch preserves player names and round count
+    const rematch = rematchGame(state)
+    assert.equal(rematch.status, 'active')
+    assert.equal(rematch.currentRound, 1)
+    assert.equal(rematch.rounds.length, 0)
+    assert.deepEqual(rematch.players.map((p) => p.name), ['Alice', 'Bob'])
+    assert.deepEqual(rematch.players.map((p) => p.totalScore), [0, 0])
   })
 })

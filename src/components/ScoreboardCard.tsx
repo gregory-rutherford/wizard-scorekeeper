@@ -1,9 +1,10 @@
-import { Box, Card, CardContent, Chip, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material'
-import { formatTrumpSuit, TRUMP_SYMBOLS } from '../state/game'
-import type { GameState, TrumpSuit } from '../types/game'
+import { Box, Button, Card, CardContent, Chip, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material'
+import { formatTrumpSuit, getBidBalance, getRoundDraftSummary, TRUMP_SYMBOLS } from '../state/game'
+import type { GameState, RoundRecord, TrumpSuit } from '../types/game'
 
 type ScoreboardCardProps = {
   gameState: GameState
+  onEditRound: (round: RoundRecord) => void
 }
 
 const getTrumpToneClass = (trump: TrumpSuit): string => {
@@ -18,9 +19,24 @@ const getTrumpToneClass = (trump: TrumpSuit): string => {
   return 'trump-tone-black'
 }
 
-export function ScoreboardCard({ gameState }: ScoreboardCardProps) {
+const getBidBalanceClass = (status: 'over' | 'under' | 'even'): string => {
+  if (status === 'over') {
+    return 'bid-balance-over'
+  }
+
+  if (status === 'under') {
+    return 'bid-balance-under'
+  }
+
+  return 'bid-balance-even'
+}
+
+export function ScoreboardCard({ gameState, onEditRound }: ScoreboardCardProps) {
   const isActive = gameState.status === 'active'
   const lastRound = gameState.rounds.length > 0 ? gameState.rounds[gameState.rounds.length - 1] : null
+  const draftSummary = getRoundDraftSummary(gameState)
+  const currentBidBalance = getBidBalance(gameState.currentRound, draftSummary.totalBids)
+  const enteredBidsCount = gameState.playerCount - draftSummary.missingBidIndices.length
 
   return (
     <Card className="retro-card scoreboard-card">
@@ -74,6 +90,33 @@ export function ScoreboardCard({ gameState }: ScoreboardCardProps) {
               </Table>
             </div>
 
+            {isActive ? (
+              <Box
+                className={`bid-balance-box ${enteredBidsCount > 0 ? getBidBalanceClass(currentBidBalance.status) : 'bid-balance-pending'}`}
+                role="status"
+                aria-live="polite"
+              >
+                <Box className="bid-balance-header">
+                  <Typography className="bid-balance-title" component="p">
+                    Round {gameState.currentRound} Bid Balance
+                  </Typography>
+                  <span
+                    className={`bid-balance-badge ${enteredBidsCount > 0 ? getBidBalanceClass(currentBidBalance.status) : ''}`}
+                  >
+                    {enteredBidsCount === 0 ? 'Waiting for bids' : currentBidBalance.label}
+                  </span>
+                </Box>
+                <Typography className="bid-balance-meta" component="p">
+                  {gameState.currentRound} {gameState.currentRound === 1 ? 'card' : 'cards'} dealt •{' '}
+                  {draftSummary.totalBids} total {draftSummary.totalBids === 1 ? 'bid' : 'bids'} • Round − Bids ={' '}
+                  <strong>{currentBidBalance.roundMinusBids > 0 ? `+${currentBidBalance.roundMinusBids}` : currentBidBalance.roundMinusBids}</strong>
+                  {draftSummary.missingBidIndices.length > 0
+                    ? ` (${draftSummary.missingBidIndices.length} ${draftSummary.missingBidIndices.length === 1 ? 'bid' : 'bids'} left to enter)`
+                    : ''}
+                </Typography>
+              </Box>
+            ) : null}
+
             <Box className="round-history-section">
               <Typography className="history-heading" component="h3">
                 Round history
@@ -86,51 +129,74 @@ export function ScoreboardCard({ gameState }: ScoreboardCardProps) {
                       <TableRow>
                         <TableCell>Rd</TableCell>
                         <TableCell>Trump</TableCell>
+                        <TableCell>Bids</TableCell>
                         {gameState.players.map((player) => (
                           <TableCell key={player.id} align="right">
                             {player.name}
                           </TableCell>
                         ))}
+                        <TableCell align="right">Fix</TableCell>
                       </TableRow>
                     </TableHead>
                     <TableBody>
-                      {gameState.rounds.map((round) => (
-                        <TableRow key={`round-${round.roundNumber}`}>
-                          <TableCell component="th" scope="row">
-                            {round.roundNumber}
-                          </TableCell>
-                          <TableCell>
-                            <span className={`history-trump-pill ${getTrumpToneClass(round.trump)}`}>
-                              <span className="trump-symbol" aria-hidden="true">
-                                {TRUMP_SYMBOLS[round.trump]}
-                              </span>{' '}
-                              {round.trump === 'No Trump' ? 'None' : round.trump}
-                            </span>
-                          </TableCell>
-                          {gameState.players.map((player, playerIndex) => {
-                            const bid = round.bids[playerIndex] ?? 0
-                            const tricks = round.tricks[playerIndex] ?? 0
-                            const score = round.scores[playerIndex] ?? 0
+                      {gameState.rounds.map((round) => {
+                        const roundBidSum = round.bids.reduce((sum, bid) => sum + (bid ?? 0), 0)
+                        const bidBalance = getBidBalance(round.roundNumber, roundBidSum)
 
-                            return (
-                              <TableCell key={`${round.roundNumber}-${player.id}`} align="right">
-                                <span className="history-score-value">
-                                  {score >= 0 ? `+${score}` : score}
-                                </span>
-                                <span className="history-bid-tricks">
-                                  {bid}/{tricks}
-                                </span>
-                              </TableCell>
-                            )
-                          })}
-                        </TableRow>
-                      ))}
+                        return (
+                          <TableRow key={`round-${round.roundNumber}`}>
+                            <TableCell component="th" scope="row">
+                              {round.roundNumber}
+                            </TableCell>
+                            <TableCell>
+                              <span className={`history-trump-pill ${getTrumpToneClass(round.trump)}`}>
+                                <span className="trump-symbol" aria-hidden="true">
+                                  {TRUMP_SYMBOLS[round.trump]}
+                                </span>{' '}
+                                {round.trump === 'No Trump' ? 'None' : round.trump}
+                              </span>
+                            </TableCell>
+                            <TableCell>
+                              <span className={`history-bid-pill ${getBidBalanceClass(bidBalance.status)}`}>
+                                {roundBidSum}/{round.roundNumber} ({bidBalance.shortDelta})
+                              </span>
+                            </TableCell>
+                            {gameState.players.map((player, playerIndex) => {
+                              const bid = round.bids[playerIndex] ?? 0
+                              const tricks = round.tricks[playerIndex] ?? 0
+                              const score = round.scores[playerIndex] ?? 0
+
+                              return (
+                                <TableCell key={`${round.roundNumber}-${player.id}`} align="right">
+                                  <span className="history-score-value">
+                                    {score >= 0 ? `+${score}` : score}
+                                  </span>
+                                  <span className="history-bid-tricks">
+                                    {bid}/{tricks}
+                                  </span>
+                                </TableCell>
+                              )
+                            })}
+                            <TableCell align="right">
+                              <Button
+                                className="history-edit-button"
+                                size="small"
+                                variant="outlined"
+                                onClick={() => onEditRound(round)}
+                                aria-label={`Edit Round ${round.roundNumber}`}
+                              >
+                                Edit
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                        )
+                      })}
                     </TableBody>
                   </Table>
                 </div>
               ) : (
                 <Typography className="empty-state" component="p">
-                  Saved rounds and their trump suits will appear here after Round 1.
+                  Saved rounds, trump suits, and bid over/under will appear here after Round 1.
                 </Typography>
               )}
             </Box>
